@@ -10,6 +10,8 @@ from .robotiq2 import getHandModel as getRobotiq2HandModel
 from .robotiq3 import getHandModel as getRobotiq3HandModel
 from .schunk import getHandModel as getSchunkHandModel
 from .shadow import getHandModel as getShadowHandModel
+from .l10 import getHandModel as getL10HandModel
+
 
 _REGISTRY = {
     "robotiq3": getRobotiq3HandModel,
@@ -19,6 +21,8 @@ _REGISTRY = {
     "shadow_hand": getShadowHandModel,
     "robotiq2": getRobotiq2HandModel,
     "schunk2": getSchunkHandModel,
+    "l10": getL10HandModel, 
+
 }
 
 AVAILABLE_HANDS = list(_REGISTRY.keys())

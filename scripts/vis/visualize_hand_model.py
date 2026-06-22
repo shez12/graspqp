@@ -4,22 +4,51 @@ Based on Dexgraspnet: https://pku-epic.github.io/DexGraspNet/
 
 import argparse
 import os
+import webbrowser
 
 import numpy as np
 import open3d as o3d
 import plotly.graph_objects as go
-import plotly.io as pio
 import torch
 import transforms3d
 import trimesh as tm
 
 from graspqp.hands import AVAILABLE_HANDS, get_hand_model
 
-pio.renderers.default = "browser"
-
 torch.manual_seed(1)
 
 os.environ["KMP_DUPLICATE_LIB_OK"] = "True"
+
+
+def make_contact_point_mesh(points, radius=0.0035, color="limegreen", name="contact_points"):
+    """Render contact points as small spheres (visible in Plotly 6, unlike on-surface Scatter3d)."""
+    if len(points) == 0:
+        return []
+    base = tm.primitives.Sphere(radius=radius)
+    base_v = base.vertices
+    base_f = base.faces
+    n_base = len(base_v)
+    all_v, all_f = [], []
+    for i, p in enumerate(points):
+        all_v.append(base_v + p)
+        all_f.append(base_f + i * n_base)
+    combined = tm.Trimesh(np.vstack(all_v), np.vstack(all_f), process=False)
+    return [
+        go.Mesh3d(
+            x=combined.vertices[:, 0],
+            y=combined.vertices[:, 1],
+            z=combined.vertices[:, 2],
+            i=combined.faces[:, 0],
+            j=combined.faces[:, 1],
+            k=combined.faces[:, 2],
+            color=color,
+            opacity=1.0,
+            name=name,
+            showlegend=True,
+            hoverinfo="skip",
+        )
+    ]
+
 
 if __name__ == "__main__":
     arg_parser = argparse.ArgumentParser(description="Visualize hand model")
@@ -31,6 +60,7 @@ if __name__ == "__main__":
     arg_parser.add_argument("--show_joint_axes", action="store_true", help="show joint axes")
     arg_parser.add_argument("--show_penetration_points", action="store_true", help="show penetration points")
     arg_parser.add_argument("--show_occupancy_grid", action="store_true", help="show occupancy grid")
+    arg_parser.add_argument("--show_surface_points", action="store_true", help="show yellow surface sample points")
     arg_parser.add_argument("--randomize_joints", action="store_true", help="randomize joint angles")
     arg_parser.add_argument("--spacing", type=float, default=0.25, help="spacing for visualization")
     arg_parser.add_argument("--grasp_type", type=str, default="all", help="grasp type")
@@ -79,8 +109,9 @@ if __name__ == "__main__":
         penetration_keypoints = hand_model.get_penetraion_keypoints()[0].detach().cpu().numpy()
 
         hand_plotly = hand_model.get_plotly_data(
-            i=0, opacity=0.8, color="lightblue", with_contact_points=True, with_penetration_points=False, simplify=False
+            i=0, opacity=0.5, color="lightblue", with_contact_points=False, with_penetration_points=False, simplify=False
         )
+        contact_points_plotly = make_contact_point_mesh(contact_candidates)
 
         x_axis = go.Scatter3d(
             x=[idx * args.spacing, idx * args.spacing + 0.1], y=[0, 0], z=[0, 0], mode="lines", line=dict(color="red", width=5)
@@ -93,24 +124,19 @@ if __name__ == "__main__":
         )
 
         coordinate_system = [x_axis, y_axis, z_axis]
-        surface_points_plotly = [
-            go.Scatter3d(
-                x=surface_points[:, 0],
-                y=surface_points[:, 1],
-                z=surface_points[:, 2],
-                mode="markers",
-                marker=dict(color="yellow", size=2),
-            )
-        ]
-        contact_candidates_plotly = [
-            go.Scatter3d(
-                x=contact_candidates[:, 0],
-                y=contact_candidates[:, 1],
-                z=contact_candidates[:, 2],
-                mode="markers",
-                marker=dict(color="green", size=5),
-            )
-        ]
+        surface_points_plotly = []
+        if args.show_surface_points:
+            surface_points_plotly = [
+                go.Scatter3d(
+                    x=surface_points[:, 0],
+                    y=surface_points[:, 1],
+                    z=surface_points[:, 2],
+                    mode="markers",
+                    marker=dict(color="yellow", size=2),
+                    name="surface_points",
+                    legendgroup="surface_points",
+                )
+            ]
         # calc contact normals
 
         if args.show_penetration_points:
@@ -234,8 +260,14 @@ if __name__ == "__main__":
                     marker=dict(size=5, color=colors, colorscale="RdBu", opacity=1.0),
                 )
             ]
-        data = hand_plotly + surface_points_plotly + contact_candidates_plotly + coordinate_system + data
+        data = hand_plotly + surface_points_plotly + coordinate_system + data + contact_points_plotly
 
     fig = go.Figure(data)
     fig.update_layout(scene_aspectmode="data")
-    fig.show()
+
+    vis_dir = os.path.join(os.getcwd(), "_vis")
+    os.makedirs(vis_dir, exist_ok=True)
+    html_path = os.path.abspath(os.path.join(vis_dir, f"{args.hand_name}_hand_model.html"))
+    fig.write_html(html_path)
+    webbrowser.open(f"file://{html_path}")
+    print(f"Visualization saved to {html_path}")

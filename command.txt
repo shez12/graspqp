@@ -1,0 +1,5 @@
+python scripts/vis/visualize_result.py   --dir mesh/cube/grasp_predictions   --obj_path /home/szc/work/graspqp/mesh/cube   --hand_name allegro   --num_contacts 12_contacts   --energy graspqp   --vis_dir /home/szc/work/graspqp/_vis   --show
+
+
+
+ python scripts/fit.py   --data_root_path mesh   --object_code_list cube   --hand_name allegro   --energy_type graspqp   --n_contact 12   --batch_size 8   --n_iter 500

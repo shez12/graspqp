@@ -25,7 +25,8 @@ dev = [
     "pytest==8.4.1",
 ]
 third_party = [
-    "pytorch_kinematics @ git+https://github.com/renezurbruegg/pytorch_kinematics",
+    # Use vendored submodule; the git fork breaks batched FK (batch_size > 1).
+    "pytorch_kinematics @ file:../thirdparty/pytorch_kinematics",
     "TorchSDF @ git+https://github.com/renezurbruegg/TorchSDF",
     "pytorch3d @ git+https://github.com/facebookresearch/pytorch3d.git@stable"
 ]
